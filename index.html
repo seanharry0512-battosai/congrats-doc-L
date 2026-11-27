@@ -51,6 +51,19 @@
     font-size:clamp(1.05rem,3.6vw,1.3rem); line-height:1.65; opacity:0; transition:opacity 2.4s ease;
   }
   .msg.show { opacity:1; }
+  html, body { transition:background 5s ease; }
+  html.blush, html.blush body { background:#FFF6F7; }
+  .replay { margin-top:1rem; padding:.45rem 1.3rem; border:1px solid var(--burg); border-radius:2rem; background:none;
+    color:var(--burg); font:italic 1rem Georgia,serif; cursor:pointer; opacity:0; pointer-events:none; transition:opacity 2s ease; }
+  .replay.show { opacity:1; pointer-events:auto; }
+  .dots { position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:0; opacity:0; animation:fade 4s ease 1s forwards; }
+  body > *:not(.dots) { position:relative; z-index:1; }
+  .dot { position:absolute; bottom:-30px; border-radius:50%; animation:flow var(--d) linear infinite; animation-delay:var(--s); }
+  .dot span { display:block; width:100%; height:100%; border-radius:50%; background:var(--c); opacity:var(--o); animation:sway var(--w) ease-in-out infinite alternate; }
+  @keyframes flow { from { transform:translateY(0); } to { transform:translateY(-115vh); } }
+  @keyframes sway { from { transform:translateX(-24px); } to { transform:translateX(24px); } }
+  .spark { position:absolute; color:#E3C78B; opacity:0; animation:twinkle var(--d) ease-in-out infinite; animation-delay:var(--s); }
+  @keyframes twinkle { 0%,100%{opacity:0;transform:scale(.5)} 50%{opacity:.9;transform:scale(1.1)} }
 
   @keyframes fade { from{opacity:0} to{opacity:1} }
   @keyframes spin { to { transform:rotateY(360deg); } }
@@ -68,7 +81,9 @@
 </head>
 <body>
 
-<h1>A Little Bouquet for You ♡</h1>
+<div class="dots" id="dots"></div>
+
+<h1>A Little Bouquet for You, Luj ♡</h1>
 <p class="sub">White tulips and pink roses, just for you.</p>
 
 <div class="scene">
@@ -77,6 +92,8 @@
 </div>
 
 <p class="msg" id="msg">Congrats, Luj! Good luck sa last week ng first sem mo next week. Konting push na lang! I know it's been tiring, so don't forget to rest. Proud of you! Always rooting for you.</p>
+
+<button class="replay" id="replay" onclick="location.reload()">replay ♡</button>
 
 <script>
 // ============ 1. The grid and some helpers ============
@@ -158,9 +175,9 @@ tulipPos.forEach(([bx, by], i) => def('tulip', bx - 6, by - 14, bx + 6, by + 1, 
   if (Math.abs(n) > .88) d = .85;
   if (!tip && v > .15 * h && Math.abs(Math.abs(u) - sep * .8) < .3) { d = .7; ch = '|'; }
   ch = ch || '.o0O8@'[Math.floor(d * 5.99)];
-  const col = v > .8 * h ? '#F2C4CB' : d < .25 ? '#F6EEDA' : d < .5 ? '#E8DCBB' : d < .75 ? '#D2C196' : '#A89468';
+  const col = v > .8 * h ? '#F0B4BE' : d < .25 ? '#F3E6C4' : d < .5 ? '#E4D3A4' : d < .75 ? '#CDB87F' : '#9E8654';
   return { ch, col };
-}, { z: TULIP_Z[i], stages: [.28, .5, .75, 1], origin: '50% 100%' }));
+}, { z: TULIP_Z[i], stages: [.2, .35, .5, .65, .8, 1], origin: '50% 100%' }));
 
 // ---- pink roses (spiral petals, darker heart) ----
 rosePos.forEach(([cx, cy, R0], i) => def('rose', cx - R0 - 1, cy - R0 - 1, cx + R0 + 1, cy + R0 + 1, (X, Y, t, c, r) => {
@@ -168,10 +185,11 @@ rosePos.forEach(([cx, cy, R0], i) => def('rose', cx - R0 - 1, cy - R0 - 1, cx + 
   const Re = R * (1 + .07 * Math.sin(5 * th + i) + .04 * Math.sin(9 * th));
   if (rr > Re) return null;
   const q = rr / Re, v = .5 + .5 * Math.sin(3 * th - q * 8 + i);
-  const col = q < .2 ? '#A51D38' : q > .9 ? '#B83A58' : q < .4 && v < .35 ? '#B83A58' : v > .75 ? '#F6BAC3' : v > .4 ? '#E8A0AA' : '#D4607A';
+  const hx = dx / R + .35, hy = dy / R + .4, hl = Math.exp(-(hx * hx + hy * hy) * 6);
+  const col = hl > .55 && q > .25 ? '#FDD9DE' : q < .2 ? '#A51D38' : q > .9 ? '#B83A58' : q < .4 && v < .35 ? '#B83A58' : v > .75 ? '#F6BAC3' : v > .4 ? '#E8A0AA' : '#D4607A';
   const idx = Math.min(12, Math.floor(((1 - v) * .55 + q * .35 + (q < .2 ? .4 : 0)) * 12));
   return { ch: RAMP[idx], col };
-}, { z: 1.5 + i * .2, stages: [.3, .55, .8, 1], origin: '50% 50%' }));
+}, { z: 1.5 + i * .2, stages: [.2, .35, .5, .65, .8, 1], origin: '50% 50%' }));
 
 // ---- paper wrap (cone) and the ribbon bow ----
 const coneHW = Y => 12 + (4.5 - 12) * (Y - 44) / 12;
@@ -244,7 +262,7 @@ const T = (ms, fn) => setTimeout(fn, ms);
 const pop = el => el.animate([{ transform:'scale(.9)' }, { transform:'scale(1.05)', offset:.6 }, { transform:'scale(1)' }],
   { duration:1000, easing:'ease-out' });
 function bloom(e, at) {                              // bud -> opening -> open
-  for (let k = 1; k < e.frames.length; k++) T(at + k * 650, () => { e.pre.innerHTML = e.frames[k]; pop(e.pre); });
+  for (let k = 1; k < e.frames.length; k++) T(at + k * 450, () => { e.pre.innerHTML = e.frames[k]; pop(e.pre); });
 }
 function addHearts() {
   const box = document.getElementById('hearts');
@@ -260,12 +278,21 @@ function finish() {                                  // runs only AFTER every fl
   document.getElementById('stage').classList.add('spin');
   document.getElementById('float').classList.add('on');
   addHearts();
+  const box = document.getElementById('hearts');
+  for (let i = 0; i < 10; i++) {
+    const p = document.createElement('span');
+    p.className = 'spark'; p.textContent = '✦';
+    p.style.cssText = `left:${Math.random() * 96}%;top:${Math.random() * 90}%;font-size:${1.2 + Math.random() * 1.6}em;--d:${3 + Math.random() * 3}s;--s:${i * .7}s`;
+    box.append(p);
+  }
+  document.documentElement.classList.add('blush');
+  T(3000, () => document.getElementById('replay').classList.add('show'));
   T(600, () => document.getElementById('msg').classList.add('show'));
 }
 
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
   live.forEach(e => { e.pre.innerHTML = e.frames[e.frames.length - 1]; e.box.classList.add('show', 'grow'); });
-  document.getElementById('msg').classList.add('show');
+  document.getElementById('msg').classList.add('show'); document.getElementById('replay').classList.add('show');
 } else {
   T(900,  () => live.filter(e => e.rev && !e.late).forEach(e => e.box.classList.add('grow')));   // stems + wrap rise from the bottom
   T(2800, () => live.filter(e => e.late).forEach(e => e.box.classList.add('grow')));            // ribbon ties them
@@ -274,7 +301,21 @@ if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
   T(5600, () => [...of('tulip'), ...of('rose')].forEach(e => e.box.classList.add('show')));     // buds appear
   of('tulip').forEach((e, i) => bloom(e, 6000 + i * 400));                                      // tulips open first
   of('rose').forEach((e, i) => bloom(e, 8600 + i * 450));                                       // then the roses
-  T(13400, finish);                                                                             // bloom done -> rotate
+  T(14400, finish);                                                                             // bloom done -> rotate
+}
+
+// ============ 5. Soft pink dots drifting up the page ============
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const wrap = document.getElementById('dots'), colors = ['#E8A0AA', '#F4C2C9', '#F9D6DB', '#D4607A', '#F2B5BE'];
+  for (let i = 0; i < 38; i++) {
+    const d = document.createElement('div'), size = 6 + Math.random() * 18;
+    d.className = 'dot';
+    d.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;` +
+      `--d:${16 + Math.random() * 14}s;--s:-${Math.random() * 30}s;--w:${3 + Math.random() * 4}s;` +
+      `--c:${colors[i % colors.length]};--o:${.3 + Math.random() * .4};` + (size > 16 ? 'filter:blur(1.5px);' : '');
+    d.innerHTML = '<span></span>';
+    wrap.append(d);
+  }
 }
 </script>
 </body>
