@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Little Bouquet for You ♡</title>
+<style>
+  :root { --pink:#E8A0AA; --burg:#A51D38; --text:#383838; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:#FFFFFF; color:var(--text); }
+  body {
+    min-height:100vh; display:flex; flex-direction:column; align-items:center;
+    padding:1.2rem .4rem 2.5rem; overflow-x:hidden;
+    font-family:Georgia,"Palatino Linotype",Palatino,serif;
+    animation:fade 1.5s ease both;
+  }
+  h1 {
+    margin:0; text-align:center; font-weight:400; font-style:italic;
+    font-size:clamp(1.8rem,6vw,2.9rem); color:var(--burg);
+    opacity:0; animation:fade 2.4s ease .4s forwards;
+  }
+  .sub { margin:.5rem 0 0; text-align:center; letter-spacing:.06em; opacity:0; animation:fade 2.4s ease 1.3s forwards; }
+
+  /* ---- The bouquet: a 96 x 60 grid of characters ---- */
+  .scene {
+    position:relative; width:96ch; height:60em; margin:1rem 0;
+    font-family:ui-monospace,"SF Mono",Menlo,Consolas,"Courier New",monospace;
+    font-size:max(5px, min(calc((100vw - .8rem) / 58), 22px, calc((100vh - 4rem) / 61)));
+  }
+  .float, .persp, .stage { width:100%; height:100%; }
+  .float.on { animation:bob 6s ease-in-out infinite; }
+  .persp { perspective:90em; }
+  .stage { position:relative; transform-style:preserve-3d; }
+  .stage.spin { animation:spin 26s linear infinite; }   /* one full turn = 26 seconds */
+  .fl { position:absolute; transform-style:preserve-3d; }
+  pre { margin:0; font:inherit; font-weight:700; line-height:1; white-space:pre; font-variant-ligatures:none; }
+  pre i { font-style:normal; }
+
+  .rev pre { clip-path:inset(100% 0 0 0); transition:clip-path 2.6s ease-in-out; }
+  .rev.grow pre { clip-path:inset(0); }
+  .fade pre, .flower pre { opacity:0; transition:opacity 1.6s ease; }
+  .fade.show pre, .flower.show pre { opacity:1; }
+  .leaf pre { opacity:0; transform:scale(0); transition:transform 1.1s cubic-bezier(.2,.8,.2,1), opacity 1s; }
+  .leaf.show pre { opacity:1; transform:scale(1); }
+
+  .hearts { position:absolute; inset:0; pointer-events:none; }
+  .heart { position:absolute; color:var(--pink); opacity:0; animation:rise var(--d) ease-in infinite; animation-delay:var(--s); }
+
+  .msg {
+    max-width:34rem; margin:.8rem 0 0; text-align:center; font-style:italic;
+    font-size:clamp(1.05rem,3.6vw,1.3rem); line-height:1.65; opacity:0; transition:opacity 2.4s ease;
+  }
+  .msg.show { opacity:1; }
+
+  @keyframes fade { from{opacity:0} to{opacity:1} }
+  @keyframes spin { to { transform:rotateY(360deg); } }
+  @keyframes bob  { 50% { transform:translateY(-.6em); } }
+  @keyframes rise {
+    0%   { transform:translateY(0) scale(.8); opacity:0; }
+    15%  { opacity:.8; }
+    100% { transform:translateY(-9em) scale(1.1); opacity:0; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    * { animation:none !important; transition:none !important; }
+    h1, .sub { opacity:1; }
+  }
+</style>
+</head>
+<body>
+
+<h1>A Little Bouquet for You ♡</h1>
+<p class="sub">White tulips and pink roses, just for you.</p>
+
+<div class="scene">
+  <div class="hearts" id="hearts"></div>
+  <div class="float" id="float"><div class="persp"><div class="stage" id="stage"></div></div></div>
+</div>
+
+<p class="msg" id="msg">Congrats, Luj! Good luck sa last week ng first sem mo next week. Konting push na lang! I know it's been tiring, so don't forget to rest. Proud of you! Always rooting for you.</p>
+
+<script>
+// ============ 1. The grid and some helpers ============
+const COLS = 96, ROWS = 60, CW = 0.6, CX = COLS * CW / 2;   // CW = how wide a character is compared to its height
+const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const hash = (c, r) => { let h = Math.imul(c * 374761393 + r * 668265263, 1274126177); h = (h ^ h >>> 13) >>> 0; return (h % 1000) / 1000; };
+let seed = 7;
+const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const RAMP = '.:-=+*xX%#@8&';
+
+// Every part of the bouquet is a "shape": a function that says which character and colour sits at (X, Y)
+const els = [];
+function def(kind, x0, y0, x1, y1, fn, o = {}) {
+  els.push({ kind, fn, ...o, b: [Math.max(0, Math.floor(x0 / CW)), Math.max(0, Math.floor(y0)),
+    Math.min(COLS - 1, Math.ceil(x1 / CW)), Math.min(ROWS - 1, Math.ceil(y1))] });
+}
+const FULL = [0, 0, COLS * CW, ROWS];
+
+// ---- dense dark-green foliage behind everything ----
+const bodyHW = Y => Y < 3 || Y > 47 ? -1 : Y <= 34 ? 29 * Math.sqrt(1 - ((Y - 27) / 24) ** 2) : 27.7 + (9 - 27.7) * (Y - 34) / 13;
+def('foliage', ...FULL, (X, Y, t, c, r) => {
+  const hw = bodyHW(Y), n = hash(c, r), d = Math.abs(X - CX);
+  if (d > hw || (d > hw - 1.5 && n > .55)) return null;
+  return { ch: '#%&8@X'[Math.floor(n * 5.99)], col: n < .4 ? '#2F5D34' : n < .7 ? '#3F7A3E' : '#5A8F4A' };
+}, { z: -4 });
+
+// ---- leaves radiating out from the bottom of the bouquet ----
+const LC = ['#2E6B34', '#3F8A3F', '#58A04C', '#8CC36B'];
+for (let i = 0; i < 40; i++) {
+  const th = (rnd() * 2 - 1) * 1.15, rho = 13 + rnd() * 18, dx = Math.sin(th), dy = -Math.cos(th);
+  const cx = CX + dx * rho, cy = 46 + dy * rho;
+  if (cx < 6 || cx > 51.6 || cy > 44) continue;
+  const ang = Math.atan2(dy, dx) + (rnd() - .5) * .5, ca = Math.cos(ang), sa = Math.sin(ang);
+  const L = 5 + rnd() * 2.5, Wd = 2 + rnd() * .9, shade = rnd(), m = L + Wd;
+  def('leaf', cx - m, cy - m, cx + m, cy + m, X => {
+    const ex = X.x - cx, ey = X.y - cy, a = ex * ca + ey * sa, b = -ex * sa + ey * ca;
+    if (Math.abs(a) > L) return null;
+    const w = Wd * Math.pow(1 - (a / L) ** 2, .8), ab = Math.abs(b);
+    if (ab > w) return null;
+    if (ab < .4) return { ch: '|', col: LC[3] };
+    const q = ab / w;
+    return { ch: q > .8 ? '#' : q > .4 ? '%' : '&', col: LC[Math.min(2, Math.floor((1 - q) * 3 * (.6 + .6 * shade)))] };
+  }, { z: -2.5, base: [cx - ca * L, cy - sa * L], xy: true });
+}
+
+// ---- flower positions ----
+const tulipPos = [[28.8,15],[16,18],[41.6,18],[6.5,27],[51,27]];
+const rosePos  = [[28.8,24,7],[16.5,29.5,6.5],[41,29.5,6.5],[28.8,34.5,7.2],[10,37,6],[47.6,37,6]];
+
+// ---- stems: straight lines from each flower down to one point (the "neck") ----
+const segs = [...tulipPos.map(p => [p[0], p[1] - 1, CX, 47]), ...rosePos.map(p => [p[0], p[1], CX, 47]),
+  ...[-1.5, 0, 1.5].map(o => [CX + o, 47, CX + o * 1.3, 59.5])];
+def('stems', ...FULL, (X, Y, t, c, r) => {
+  let best = .5, hit = null;
+  for (const [x1, y1, x2, y2] of segs) {
+    const vx = x2 - x1, vy = y2 - y1, k = Math.max(0, Math.min(1, ((X - x1) * vx + (Y - y1) * vy) / (vx * vx + vy * vy)));
+    const d = Math.hypot(X - x1 - k * vx, Y - y1 - k * vy);
+    if (d < best) { best = d; hit = vx / vy; }
+  }
+  if (hit === null) return null;
+  return { ch: Math.abs(hit) < .35 ? '|' : hit > 0 ? '\\' : '/', col: hash(c, r) > .5 ? '#6FAF55' : '#4F8F45' };
+}, { z: -1, rev: true });
+
+// ---- white tulips (t = how open: 0 closed bud ... 1 fully open) ----
+const TULIP_Z = [0, -.5, -.5, -1, -1];
+tulipPos.forEach(([bx, by], i) => def('tulip', bx - 6, by - 14, bx + 6, by + 1, (X, Y, t, c, r) => {
+  const u = X - bx, v = by - Y, h = 10 * (.65 + .35 * t), wm = 1.6 + 2 * t, sep = wm * .62 * t, vb = .78 * h;
+  let n = null, tip = 0;
+  if (v >= 0 && v <= vb) {
+    const k = (v - .4 * h) / (.6 * h), w = wm * Math.sqrt(Math.max(0, 1 - k * k)) * .9 + .5;
+    if (Math.abs(u) <= w) n = u / w;
+  } else if (v > vb && v <= h + 2.4) {
+    const f = (v - vb) / (h + 2.4 - vb), half = 1.7 * (wm / 3.6 + .3) * (1 - f);
+    for (const tx of [-sep, 0, sep]) if (Math.abs(u - tx * (1 + .25 * f)) <= half) { n = u / (wm + .5); tip = f; }
+  }
+  if (n === null) return null;
+  let d = Math.min(1, n * n * .6 + .12 + .15 * hash(c, r)), ch;
+  if (Math.abs(n) > .88) d = .85;
+  if (!tip && v > .15 * h && Math.abs(Math.abs(u) - sep * .8) < .3) { d = .7; ch = '|'; }
+  ch = ch || '.o0O8@'[Math.floor(d * 5.99)];
+  const col = v > .8 * h ? '#F2C4CB' : d < .25 ? '#F6EEDA' : d < .5 ? '#E8DCBB' : d < .75 ? '#D2C196' : '#A89468';
+  return { ch, col };
+}, { z: TULIP_Z[i], stages: [.28, .5, .75, 1], origin: '50% 100%' }));
+
+// ---- pink roses (spiral petals, darker heart) ----
+rosePos.forEach(([cx, cy, R0], i) => def('rose', cx - R0 - 1, cy - R0 - 1, cx + R0 + 1, cy + R0 + 1, (X, Y, t, c, r) => {
+  const R = R0 * (.35 + .65 * t), dx = X - cx, dy = (Y - cy) * .95, rr = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
+  const Re = R * (1 + .07 * Math.sin(5 * th + i) + .04 * Math.sin(9 * th));
+  if (rr > Re) return null;
+  const q = rr / Re, v = .5 + .5 * Math.sin(3 * th - q * 8 + i);
+  const col = q < .2 ? '#A51D38' : q > .9 ? '#B83A58' : q < .4 && v < .35 ? '#B83A58' : v > .75 ? '#F6BAC3' : v > .4 ? '#E8A0AA' : '#D4607A';
+  const idx = Math.min(12, Math.floor(((1 - v) * .55 + q * .35 + (q < .2 ? .4 : 0)) * 12));
+  return { ch: RAMP[idx], col };
+}, { z: 1.5 + i * .2, stages: [.3, .55, .8, 1], origin: '50% 50%' }));
+
+// ---- paper wrap (cone) and the ribbon bow ----
+const coneHW = Y => 12 + (4.5 - 12) * (Y - 44) / 12;
+def('cone', CX - 13, 44, CX + 13, 56, (X, Y, t, c, r) => {
+  if (Y < 44 || Y > 56) return null;
+  const hw = coneHW(Y), d = Math.abs(X - CX), n = hash(c, r);
+  if (d > hw) return null;
+  return { ch: '|:/\\'[Math.floor(n * 3.99)],
+    col: d > hw - .8 ? '#6E6E6E' : n > .93 ? '#E8A0AA' : n > .88 ? '#D9C27A' : n < .35 ? '#8E8E8E' : n < .7 ? '#B4B0A6' : '#CFCAC0' };
+}, { z: 1, rev: true });
+const loop = (X, Y, ox) => { const a = (X - (CX + ox)) / 3.8, b = (Y - 50.2) / 2.1, q = Math.hypot(a, b); return q <= 1 ? q : 9; };
+def('ribbon', CX - 10, 47, CX + 10, 59, (X, Y, t, c, r) => {
+  const hw = Y >= 44 && Y <= 56 ? coneHW(Y) : 0, d = Math.abs(X - CX);
+  const q = Math.min(loop(X, Y, -4.6), loop(X, Y, 4.6));
+  if (q <= 1) return q > .55 ? { ch: '@', col: '#A51D38' } : { ch: '%', col: '#E8A0AA' };
+  if (Math.hypot(X - CX, Y - 50.4) < 1.7) return { ch: '@', col: hash(c, r) > .7 ? '#E8A0AA' : '#A51D38' };
+  for (const s of [-1, 1]) {
+    const tx = CX + s * (.8 + (Y - 51) * .45);
+    if (Y >= 51 && Y <= 58 && Math.abs(X - tx) < 1.1) return { ch: '#', col: '#A51D38' };
+  }
+  if (Y >= 51.5 && Y <= 54 && d <= hw) return { ch: '=', col: hash(c, r) > .8 ? '#E8A0AA' : '#A51D38' };
+  return null;
+}, { z: 2.5, rev: true, late: true });
+
+// ============ 2. Work out which shape "owns" each cell (front shapes cover back ones) ============
+const own = new Int16Array(COLS * ROWS).fill(-1);
+const call = (e, c, r, t) => e.fn(e.xy ? { x: (c + .5) * CW, y: r + .5 } : (c + .5) * CW, r + .5, t, c, r);
+els.forEach((e, i) => { e.i = i; const [c0, r0, c1, r1] = e.b;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (call(e, c, r, 1)) own[r * COLS + c] = i; });
+
+function frame(e, t) {
+  let out = '';
+  for (let r = e.r0; r <= e.r1; r++) {
+    let cur = null, buf = '';
+    const flush = () => { out += cur ? `<i style="color:${cur}">${buf}</i>` : buf; buf = ''; };
+    for (let c = e.c0; c <= e.c1; c++) {
+      let ch = ' ', col = null;
+      if (own[r * COLS + c] === e.i) { const o = call(e, c, r, t); if (o) { ch = o.ch; col = o.col; } }
+      if (col !== cur) { flush(); cur = col; }
+      buf += esc(ch);
+    }
+    flush(); out += '\n';
+  }
+  return out;
+}
+
+// ============ 3. Put everything on the page ============
+const stage = document.getElementById('stage');
+const live = [];
+els.forEach(e => {
+  let c0 = 99, r0 = 99, c1 = -1, r1 = -1;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (own[r * COLS + c] === e.i) {
+    c0 = Math.min(c0, c); c1 = Math.max(c1, c); r0 = Math.min(r0, r); r1 = Math.max(r1, r); }
+  if (c1 < 0) return;
+  Object.assign(e, { c0, r0, c1, r1 });
+  e.frames = (e.stages || [1]).map(t => frame(e, t));
+  const box = document.createElement('div'), pre = document.createElement('pre');
+  const k = e.kind === 'tulip' || e.kind === 'rose' ? 'flower ' + e.kind : e.kind === 'foliage' ? 'fade' : e.rev ? 'rev' : e.kind;
+  box.className = 'fl ' + k;
+  box.style.cssText = `left:${c0}ch;top:${r0}em;transform:translateZ(${e.z}em)`;
+  pre.innerHTML = e.frames[0];
+  if (e.origin) pre.style.transformOrigin = e.origin;
+  if (e.base) pre.style.transformOrigin = `${(e.base[0] / CW - c0) / (c1 - c0 + 1) * 100}% ${(e.base[1] - r0) / (r1 - r0 + 1) * 100}%`;
+  box.append(pre); stage.append(box); e.box = box; e.pre = pre; live.push(e);
+});
+const of = k => live.filter(e => e.kind === k);
+
+// ============ 4. The animation timeline: bloom first, THEN rotate ============
+const T = (ms, fn) => setTimeout(fn, ms);
+const pop = el => el.animate([{ transform:'scale(.9)' }, { transform:'scale(1.05)', offset:.6 }, { transform:'scale(1)' }],
+  { duration:1000, easing:'ease-out' });
+function bloom(e, at) {                              // bud -> opening -> open
+  for (let k = 1; k < e.frames.length; k++) T(at + k * 650, () => { e.pre.innerHTML = e.frames[k]; pop(e.pre); });
+}
+function addHearts() {
+  const box = document.getElementById('hearts');
+  for (let i = 0; i < 9; i++) {
+    const h = document.createElement('span');
+    h.className = 'heart'; h.textContent = '♡';
+    const left = i % 2 ? 84 + Math.random() * 12 : 2 + Math.random() * 12;
+    h.style.cssText = `left:${left}%;top:${30 + Math.random() * 40}%;font-size:${2 + Math.random() * 1.5}em;--d:${7 + Math.random() * 3}s;--s:${i * .9}s`;
+    box.append(h);
+  }
+}
+function finish() {                                  // runs only AFTER every flower has bloomed
+  document.getElementById('stage').classList.add('spin');
+  document.getElementById('float').classList.add('on');
+  addHearts();
+  T(600, () => document.getElementById('msg').classList.add('show'));
+}
+
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  live.forEach(e => { e.pre.innerHTML = e.frames[e.frames.length - 1]; e.box.classList.add('show', 'grow'); });
+  document.getElementById('msg').classList.add('show');
+} else {
+  T(900,  () => live.filter(e => e.rev && !e.late).forEach(e => e.box.classList.add('grow')));   // stems + wrap rise from the bottom
+  T(2800, () => live.filter(e => e.late).forEach(e => e.box.classList.add('grow')));            // ribbon ties them
+  T(3000, () => of('foliage').forEach(e => e.box.classList.add('show')));
+  of('leaf').forEach((e, i) => T(3000 + i * 70, () => e.box.classList.add('show')));            // leaves unfold
+  T(5600, () => [...of('tulip'), ...of('rose')].forEach(e => e.box.classList.add('show')));     // buds appear
+  of('tulip').forEach((e, i) => bloom(e, 6000 + i * 400));                                      // tulips open first
+  of('rose').forEach((e, i) => bloom(e, 8600 + i * 450));                                       // then the roses
+  T(13400, finish);                                                                             // bloom done -> rotate
+}
+</script>
+</body>
+</html>
