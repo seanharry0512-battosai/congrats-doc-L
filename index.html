@@ -47,9 +47,34 @@
   .heart { position:absolute; color:var(--pink); opacity:0; animation:rise var(--d) ease-in infinite; animation-delay:var(--s); }
 
   .msg {
-    max-width:34rem; margin:.8rem 0 0; text-align:center; font-style:italic;
-    font-size:clamp(1.05rem,3.6vw,1.3rem); line-height:1.65; opacity:0; transition:opacity 2.4s ease;
+    max-width:36rem; margin:.8rem 0 0; text-align:left; line-height:1.85;
+    font-size:clamp(1rem,3.4vw,1.15rem); opacity:0; transition:opacity 1s ease;
   }
+  .msg p { margin:0 0 1.2em; opacity:0; transition:opacity 2.2s ease; }
+  .msg.show p { opacity:1; }
+  .msg .last { text-align:center; font-style:italic; color:var(--burg); margin:0; }
+  .env-wrap { width:100%; max-width:36rem; margin-top:2rem; display:flex; flex-direction:column; align-items:center; opacity:0; transition:opacity 2s ease; }
+  .env-wrap.show { opacity:1; }
+  .envelope { position:relative; width:min(15rem,70vw); aspect-ratio:3/2; padding:0; border:0; background:none; cursor:pointer; perspective:700px;
+    filter:drop-shadow(0 6px 10px rgba(165,29,56,.18)); animation:wiggle 4s ease-in-out 2s infinite; -webkit-tap-highlight-color:transparent; }
+  .envelope span { position:absolute; inset:0; display:block; }
+  .env-back { background:#F4C2C9; border-radius:6px; }
+  .env-front { background:#EBA5B0; clip-path:polygon(0 0,50% 58%,100% 0,100% 100%,0 100%); border-radius:6px; }
+  .env-flap { background:#E8A0AA; clip-path:polygon(0 0,100% 0,50% 62%); transform-origin:50% 0; transition:transform .9s ease, background .9s; z-index:2; }
+  .env-heart { z-index:3; inset:auto !important; left:50%; top:30%; transform:translateX(-50%); color:var(--burg); font-size:1.6rem; transition:opacity .4s; }
+  .envelope.open { animation:none; }
+  .envelope.open .env-flap { transform:rotateX(180deg); background:#D98E9A; z-index:0; }
+  .envelope.open .env-heart { opacity:0; }
+  .hint { margin:.7rem 0 0; font-style:italic; font-size:.95rem; color:var(--burg); }
+  .letter { display:grid; grid-template-rows:0fr; width:100%; transition:grid-template-rows 1.3s ease; }
+  .letter.open { grid-template-rows:1fr; }
+  .letter > div { overflow:hidden; min-height:0; }
+  .paper { margin-top:1rem; padding:1.5rem 1.3rem .4rem; background:#FFFDF9; border:1px solid #F0C9CF; border-radius:6px;
+    box-shadow:0 4px 18px rgba(232,160,170,.25); text-align:left; line-height:1.85; font-size:clamp(1rem,3.4vw,1.15rem); }
+  .paper p { margin:0 0 1.2em; opacity:0; transition:opacity 1.8s ease; }
+  .letter.open .paper p { opacity:1; }
+  .letter:not(.open) .paper p { transition-delay:0s !important; }
+  @keyframes wiggle { 0%,88%,100%{transform:rotate(0)} 92%{transform:rotate(-2.5deg)} 96%{transform:rotate(2.5deg)} }
   .msg.show { opacity:1; }
   html, body { transition:background 5s ease; }
   html.blush, html.blush body { background:#FFF6F7; }
@@ -91,7 +116,26 @@
   <div class="float" id="float"><div class="persp"><div class="stage" id="stage"></div></div></div>
 </div>
 
-<p class="msg" id="msg">Congrats, Luj! Good luck sa last week ng first sem mo next week. Konting push na lang! I know it's been tiring, so don't forget to rest. Proud of you! Always rooting for you.</p>
+<div class="msg" id="msg">
+  <p class="last">Congrats, Luj! Good luck sa last week ng first sem mo next week. Konting push na lang! I know it's been tiring, so don't forget to rest. Proud of you! Always rooting for you.</p>
+</div>
+
+<div class="env-wrap" id="envwrap">
+  <button class="envelope" id="envelope" type="button" aria-expanded="false" aria-controls="letter" aria-label="Open the letter">
+    <span class="env-back"></span><span class="env-flap"></span><span class="env-front"></span><span class="env-heart">♡</span>
+  </button>
+  <p class="hint" id="hint">tap the envelope ♡</p>
+  <div class="letter" id="letter"><div>
+    <div class="paper">
+      <p style="transition-delay:0.6s">Since mag-iisang buwan na rin tayong nag-uusap, naisip ko na siguro right time na rin para sabihin kung ano talaga yung feelings ko sa'yo.</p>
+      <p style="transition-delay:1.7s">Gusto kita, and habang mas nakikilala kita, mas lumalalim din yung feelings ko sa'yo. Hindi ko alam kung paano ko siya mas maipapaliwanag, pero masasabi ko na gusto pa kitang mas makilala. Gusto kong malaman pa yung mga bagay tungkol sa'yo, even the little things about you.</p>
+      <p style="transition-delay:2.8s">Siguro one of the reasons why I'm telling you this is because I feel like I'm finally ready to like someone again. Mas naiintindihan ko na rin ngayon kung ano yung gusto ko, and I realized na hindi lang basta attraction yung nararamdaman ko sa'yo. Gusto talaga kitang makilala pa, and I genuinely enjoy having you in my life. I also understand na hindi tayo palaging nakakapag-usap, especially through calls, and okay lang naman sa akin yun and don't feel sorry sa busy days mo. We both have our own priorities, and I don't want you to feel na kailangan mong maglaan ng oras sa akin all the time just to keep this going. I understand, and I'm willing to take things slowly.</p>
+      <p style="transition-delay:3.9s">Gusto ko lang din malaman mo na wala akong balak na madaliin ka or i-pressure sa kahit ano. Hindi ko rin naman ine-expect na pareho tayo ng nararamdaman ngayon. You're not obligated to feel the same way just because sinabi ko feelings ko.</p>
+      <p style="transition-delay:5.0s">Gusto ko lang maging honest sa'yo tungkol sa nararamdaman at intensyon ko. Kasi to be honest, seryoso yung intensyon ko sa'yo. Hindi lang naman ako naghahanap ng taong makakausap or someone na pampalipas-oras lang. Gusto ko pa itong mas mapalalim at mas makilala ka. Kahit hindi pa ako nanliligaw, gusto ko munang mas maintindihan at maging deep pa yung ano meron sa akin ngayon towards sayo. Mas gusto ko rin na kapag dumating man tayo sa point na yun, mas kilala na natin ang isa't isa at mas sigurado tayo sa mga nararamdaman natin. For now, gusto ko lang na dahan-dahanin natin. Walang kailangang madaliin, walang pressure, and walang kailangang pilitin. Gusto ko lang na pareho nating ma-enjoy yung pagkilala sa isa't isa and see where things naturally take us.</p>
+      <p style="transition-delay:6.1s">And lastly, gusto ko lang sabihin na I don't know what the future holds, pero sa ngayon, isa lang yung sigurado ako which is gusto kita. And if given the chance, I'd love to know more about you, one little thing at a time. Ayun lang naman. Wala akong hinihinging sagot agad. Gusto ko lang ipaalam sa'yo na gusto kita, and I'm genuinely happy na ikaw yung nakilala ko.</p>
+    </div>
+  </div></div>
+</div>
 
 <button class="replay" id="replay" onclick="location.reload()">replay ♡</button>
 
@@ -286,13 +330,14 @@ function finish() {                                  // runs only AFTER every fl
     box.append(p);
   }
   document.documentElement.classList.add('blush');
-  T(3000, () => document.getElementById('replay').classList.add('show'));
+  T(2600, () => document.getElementById('envwrap').classList.add('show'));
+  T(5000, () => document.getElementById('replay').classList.add('show'));
   T(600, () => document.getElementById('msg').classList.add('show'));
 }
 
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
   live.forEach(e => { e.pre.innerHTML = e.frames[e.frames.length - 1]; e.box.classList.add('show', 'grow'); });
-  document.getElementById('msg').classList.add('show'); document.getElementById('replay').classList.add('show');
+  document.getElementById('msg').classList.add('show'); document.getElementById('replay').classList.add('show'); document.getElementById('envwrap').classList.add('show');
 } else {
   T(900,  () => live.filter(e => e.rev && !e.late).forEach(e => e.box.classList.add('grow')));   // stems + wrap rise from the bottom
   T(2800, () => live.filter(e => e.late).forEach(e => e.box.classList.add('grow')));            // ribbon ties them
@@ -303,6 +348,15 @@ if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
   of('rose').forEach((e, i) => bloom(e, 8600 + i * 450));                                       // then the roses
   T(14400, finish);                                                                             // bloom done -> rotate
 }
+
+// ============ Envelope: tap to open the letter ============
+document.getElementById('envelope').addEventListener('click', e => {
+  const env = e.currentTarget, open = env.classList.toggle('open');
+  document.getElementById('letter').classList.toggle('open', open);
+  env.setAttribute('aria-expanded', open);
+  document.getElementById('hint').textContent = open ? 'tap again to close ♡' : 'tap the envelope ♡';
+  if (open) setTimeout(() => env.scrollIntoView({ behavior:'smooth', block:'start' }), 300);
+});
 
 // ============ 5. Soft pink dots drifting up the page ============
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
